@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Daftar User</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        #userList div { border: 1px solid #ccc; padding: 10px; margin-bottom: 5px; }
+        button { margin-left: 10px; }
+        form { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+<h1>Data User</h1>
+
+<form id="userForm">
+    <input type="text" id="name" placeholder="Nama" required />
+    <input type="email" id="email" placeholder="Email" required />
+    <input type="hidden" id="userId" />
+    <button type="submit">Tambah User</button>
+    <button type="button" id="cancelBtn" style="display:none;">Batal Edit</button>
+</form>
+
+<div id="userList"></div>
+
+<script>
+    const backendURL = 'http://localhost/php/web-php/api-backend/api/';
+
+
+    const userList = document.getElementById('userList');
+    const form = document.getElementById('userForm');
+    const nameInput = document.getElementById('name');
+    const emailInput = document.getElementById('email');
+    const userIdInput = document.getElementById('userId');
+    const cancelBtn = document.getElementById('cancelBtn');
+
+    let isEditing = false;
+
+    async function loadUsers() {
+        userList.innerHTML = '';
+        const res = await fetch(`${backendURL}/users.php`);
+        const users = await res.json();
+        users.forEach(user => {
+            const div = document.createElement('div');
+            div.innerHTML = `
+      <strong>${user.name}</strong> (${user.email})
+      <button onclick="editUser(${user.id})">Edit</button>
+      <button onclick="deleteUser(${user.id})">Hapus</button>
+    `;
+            userList.appendChild(div);
+        });
+    }
+
+    async function deleteUser(id) {
+        if (confirm("Yakin ingin hapus user ini?")) {
+            await fetch(`${backendURL}/delete.php?id=${id}`, { method: 'DELETE' });
+            if (isEditing && userIdInput.value == id) {
+                resetForm();
+            }
+            loadUsers();
+        }
+    }
+
+    async function editUser(id) {
+        const res = await fetch(`${backendURL}/user.php?id=${id}`);
+        const user = await res.json();
+        if (user.id) {
+            nameInput.value = user.name;
+            emailInput.value = user.email;
+            userIdInput.value = user.id;
+            isEditing = true;
+            form.querySelector('button[type="submit"]').textContent = 'Update User';
+            cancelBtn.style.display = 'inline';
+        } else {
+            alert("User tidak ditemukan");
+        }
+    }
+
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const name = nameInput.value.trim();
+        const email = emailInput.value.trim();
+
+        if (isEditing) {
+            // Update existing user
+            const id = userIdInput.value;
+            await fetch(`${backendURL}/update.php?id=${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email })
+            });
+            resetForm();
+        } else {
+            // Add new user
+            await fetch(`${backendURL}/register.php`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email })
+            });
+        }
+
+        loadUsers();
+    });
+
+    cancelBtn.addEventListener('click', () => {
+        resetForm();
+    });
+
+    function resetForm() {
+        form.reset();
+        isEditing = false;
+        userIdInput.value = '';
+        form.querySelector('button[type="submit"]').textContent = 'Tambah User';
+        cancelBtn.style.display = 'none';
+    }
+
+    loadUsers();
+</script>
+
+</body>
+</html>
